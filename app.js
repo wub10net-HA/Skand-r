@@ -42,9 +42,20 @@ async function lookupBarcode(code) {
 function cleanTitle(t) {
   return t
     .replace(/\[.*?\]|\(.*?\)/g, ' ')
-    .replace(/\b(blu-?ray|dvd|4k|uhd|ultra hd|steelbook|widescreen|region \w+|special edition|collector'?s edition|digital copy|\d+-?disc|disc set|nordic|import)\b/gi, ' ')
-    .replace(/[-–:|,+/]+\s*$/g, '')
+    .replace(/\b(blu[- ]?ray|bluray|dvd|4k|uhd|ultra hd|hd|3d|steelbook|widescreen|region \w+|special edition|collector'?s edition|digital copy|\d+[- ]?discs?|disc set|nordic|import|ntsc|pal)\b/gi, ' ')
+    .replace(/[+&|/,:–-]+/g, ' ')
     .replace(/\s+/g, ' ').trim();
+}
+
+// Flere søgeforslag ud fra produkttitlen: hele den rensede titel, delene før "+" osv., og gradvist kortere titler.
+function titleCandidates(raw) {
+  const out = [];
+  const add = x => { x = cleanTitle(x).replace(/[()\[\]]/g, ' ').replace(/\s+/g, ' ').trim(); if (/[\p{L}\p{N}]{2,}/u.test(x) && !out.includes(x)) out.push(x); };
+  add(raw);
+  for (const part of raw.split(/\s[+&|\/–-]\s|\s*[\[(]/)) add(part);
+  const words = cleanTitle(raw).split(' ');
+  for (let n = words.length - 1; n >= 2; n--) add(words.slice(0, n).join(' '));
+  return out;
 }
 
 // ---------- UI-hjælp ----------
@@ -98,10 +109,10 @@ async function handleBarcode(code) {
   try {
     if (!titles.length) { msg(`Stregkoden ${code} blev ikke fundet. Søg på titel i stedet.`, true); $('#q').focus(); pendingBarcode = code; return; }
     for (const t of titles) {
-      const q = cleanTitle(t);
-      if (!q) continue;
-      const d = await tmdb('/search/movie', { query: q });
-      if (d.results.length) { $('#q').value = q; pendingBarcode = code; showResults(d.results); return msg(`Stregkode ${code} → "${t}". Vælg den rigtige film:`); }
+      for (const q of titleCandidates(t)) {
+        const d = await tmdb('/search/movie', { query: q });
+        if (d.results.length) { $('#q').value = q; pendingBarcode = code; showResults(d.results); return msg(`Stregkode ${code} → "${t}". Vælg den rigtige film:`); }
+      }
     }
     msg(`Fandt produktet ("${titles[0]}"), men ingen filmmatch. Søg manuelt.`, true);
     $('#q').value = cleanTitle(titles[0]); pendingBarcode = code;
