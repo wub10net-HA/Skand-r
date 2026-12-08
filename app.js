@@ -42,7 +42,7 @@ async function lookupBarcode(code) {
 function cleanTitle(t) {
   return t
     .replace(/\[.*?\]|\(.*?\)/g, ' ')
-    .replace(/\b(blu[- ]?ray|bluray|dvd|4k|uhd|ultra hd|hd|3d|steelbook|widescreen|region \w+|special edition|collector'?s edition|digital copy|\d+[- ]?discs?|disc set|nordic|import|ntsc|pal)\b/gi, ' ')
+    .replace(/\b(blu[- ]?ray|bluray|dvd|4k|uhd|ultra hd|hd|3d|steelbook|widescreen|region \w+|special edition|collector'?s edition|digital copy|\d+[- ]?discs?|disc set|nordic|import|ntsc|pal|komplet|komplette|boks|box|boxset|box set|samling|collection|complete|seasons?|sæsoner?|danish|dansk|danske)\b/gi, ' ')
     .replace(/[+&|/,:–-]+/g, ' ')
     .replace(/\s+/g, ' ').trim();
 }
@@ -50,11 +50,11 @@ function cleanTitle(t) {
 // Flere søgeforslag ud fra produkttitlen: hele den rensede titel, delene før "+" osv., og gradvist kortere titler.
 function titleCandidates(raw) {
   const out = [];
-  const add = x => { x = cleanTitle(x).replace(/[()\[\]]/g, ' ').replace(/\s+/g, ' ').trim(); if (/[\p{L}\p{N}]{2,}/u.test(x) && !out.includes(x)) out.push(x); };
+  const add = x => { if (x.length < 4) return; x = cleanTitle(x).replace(/[()\[\]]/g, ' ').replace(/\s+/g, ' ').trim(); if (/[\p{L}\p{N}]{2,}/u.test(x) && !out.includes(x)) out.push(x); };
   add(raw);
   for (const part of raw.split(/\s[+&|\/–-]\s|\s*[\[(]/)) add(part);
   const words = cleanTitle(raw).split(' ');
-  for (let n = words.length - 1; n >= 2; n--) add(words.slice(0, n).join(' '));
+  for (let n = words.length - 1; n >= 1; n--) add(words.slice(0, n).join(' '));
   return out;
 }
 
@@ -118,12 +118,24 @@ async function handleBarcode(code) {
   }
   try {
     if (!titles.length) { msg(`Stregkoden ${code} blev ikke fundet. Søg på titel i stedet.`, true); $('#q').focus(); pendingBarcode = code; return; }
+    const plain = x => x.toLowerCase().normalize('NFKD').replace(/[^\p{L}\p{N} ]/gu, ' ').replace(/\s+/g, ' ').trim();
+    let fallback = null;
     for (const t of titles) {
+      const rawPlain = plain(t);
       for (const q of titleCandidates(t)) {
-        const d = await searchMulti(q);
-        if (d.results.length) { $('#q').value = q; pendingBarcode = code; showResults(d.results); return msg(`Stregkode ${code} → "${t}". Vælg den rigtige film:`); }
+        const { results } = await searchMulti(q);
+        if (!results.length) continue;
+        // relevante: filmens/seriens titel står i produkttitlen (fx "Rejseholdet" i "Rejseholdet Komplet Boks …")
+        const rel = results.filter(r => { const x = plain(r.title); return x.length >= 3 && rawPlain.includes(x); });
+        if (rel.length) {
+          $('#q').value = q; pendingBarcode = code;
+          showResults([...rel, ...results.filter(r => !rel.includes(r))]);
+          return msg(`Stregkode ${code} → "${t}". Vælg den rigtige film eller serie:`);
+        }
+        fallback ??= { q, t, results };
       }
     }
+    if (fallback) { $('#q').value = fallback.q; pendingBarcode = code; showResults(fallback.results); return msg(`Stregkode ${code} → "${fallback.t}". Intet sikkert match – tjek listen eller søg manuelt:`); }
     msg(`Fandt produktet ("${titles[0]}"), men ingen filmmatch. Søg manuelt.`, true);
     $('#q').value = cleanTitle(titles[0]); pendingBarcode = code;
   } catch (e) { msg(explain(e), true); }
