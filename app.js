@@ -58,6 +58,15 @@ function titleCandidates(raw) {
   return out;
 }
 
+// ---------- film og serier ----------
+const keyOf = (type, id) => (type === 'tv' ? 'tv' + id : String(id));
+const norm = r => ({ ...r, type: r.media_type || 'movie', title: r.title || r.name, release_date: r.release_date || r.first_air_date });
+async function searchMulti(q) {
+  const d = await tmdb('/search/multi', { query: q, include_adult: 'false' });
+  const results = d.results.filter(r => r.media_type === 'movie' || r.media_type === 'tv').map(norm);
+  return { total: results.length, results };
+}
+
 // ---------- UI-hjælp ----------
 function msg(text, err = false) { const m = $('#msg'); m.textContent = text; m.className = 'msg' + (err ? ' err' : ''); }
 function explain(e) {
@@ -70,22 +79,23 @@ function card(m, flags) {
   const poster = m.poster_path || m.poster;
   const year = m.year || (m.release_date || '').slice(0, 4);
   const b = flags ? `<div class="badges">${flags.owned ? '<span title="Ejer">📀</span>' : ''}${flags.seen ? '<span title="Set">👁</span>' : ''}${flags.wish ? '<span title="Ønskeliste">⭐</span>' : ''}</div>` : '';
-  return `<div class="card" data-id="${m.id}">${b}${poster ? `<img loading="lazy" src="${IMG}w342${poster}" alt="">` : `<div class="noimg">${esc(m.title)}</div>`}<div class="t">${esc(m.title)}<small>${esc(year)}</small></div></div>`;
+  const kind = m.type === 'tv' ? ' · Serie' : '';
+  return `<div class="card" data-id="${m.id}" data-type="${m.type || 'movie'}">${b}${poster ? `<img loading="lazy" src="${IMG}w342${poster}" alt="">` : `<div class="noimg">${esc(m.title)}</div>`}<div class="t">${esc(m.title)}<small>${esc(year)}${kind}</small></div></div>`;
 }
 function showResults(list) {
   const lib = store.lib;
-  $('#results').innerHTML = list.map(m => card(m, lib[m.id])).join('');
-  if (!list.length) msg('Ingen film fundet.');
+  $('#results').innerHTML = list.map(m => card(m, lib[keyOf(m.type, m.id)])).join('');
+  if (!list.length) msg('Ingen film eller serier fundet.');
 }
 
 // ---------- søgning ----------
 async function searchTitle(q, barcode) {
   msg('Søger…');
   try {
-    const d = await tmdb('/search/movie', { query: q, include_adult: 'false' });
+    const d = await searchMulti(q);
     pendingBarcode = barcode || null;
     showResults(d.results);
-    if (d.results.length) msg(barcode ? `Stregkode ${barcode} → "${q}". Vælg den rigtige udgave:` : `${d.total_results} resultater`);
+    if (d.results.length) msg(barcode ? `Stregkode ${barcode} → "${q}". Vælg den rigtige udgave:` : `${d.total} resultater`);
   } catch (e) { msg(explain(e), true); }
 }
 let pendingBarcode = null;
@@ -97,7 +107,7 @@ async function handleBarcode(code) {
   if (code.length < 8) return msg('Ugyldig stregkode.', true);
   // Har vi allerede scannet den før?
   const known = Object.values(store.lib).find(m => m.barcode === code);
-  if (known) return openDetail(known.id);
+  if (known) return openDetail(known.id, null, known.type);
   msg(`Slår stregkode ${code} op…`);
   let titles;
   try { titles = await lookupBarcode(code); }
@@ -110,7 +120,7 @@ async function handleBarcode(code) {
     if (!titles.length) { msg(`Stregkoden ${code} blev ikke fundet. Søg på titel i stedet.`, true); $('#q').focus(); pendingBarcode = code; return; }
     for (const t of titles) {
       for (const q of titleCandidates(t)) {
-        const d = await tmdb('/search/movie', { query: q });
+        const d = await searchMulti(q);
         if (d.results.length) { $('#q').value = q; pendingBarcode = code; showResults(d.results); return msg(`Stregkode ${code} → "${t}". Vælg den rigtige film:`); }
       }
     }
@@ -121,39 +131,44 @@ async function handleBarcode(code) {
 $('#eanForm').addEventListener('submit', e => { e.preventDefault(); handleBarcode($('#ean').value); });
 
 // ---------- detaljer ----------
-$('#results').addEventListener('click', e => { const c = e.target.closest('.card'); if (c) openDetail(+c.dataset.id, pendingBarcode); });
-$('#libGrid').addEventListener('click', e => { const c = e.target.closest('.card'); if (c) openDetail(+c.dataset.id); });
+$('#results').addEventListener('click', e => { const c = e.target.closest('.card'); if (c) openDetail(+c.dataset.id, pendingBarcode, c.dataset.type); });
+$('#libGrid').addEventListener('click', e => { const c = e.target.closest('.card'); if (c) openDetail(+c.dataset.id, null, c.dataset.type); });
 
-async function openDetail(id, barcode) {
+async function openDetail(id, barcode, type = 'movie') {
   const dlg = $('#detail');
   dlg.innerHTML = '<p class="msg" style="padding:16px">Henter…</p>';
   dlg.showModal();
   try {
-    const m = await tmdb('/movie/' + id, { append_to_response: 'credits,videos,watch/providers,release_dates', include_video_language: 'da,en,null' });
-    renderDetail(m, barcode);
+    const m = await tmdb('/' + type + '/' + id, { append_to_response: 'credits,videos,watch/providers,' + (type === 'tv' ? 'content_ratings,external_ids' : 'release_dates'), include_video_language: 'da,en,null' });
+    renderDetail({ ...m, type }, barcode);
   } catch (e) { dlg.innerHTML = `<p class="msg err" style="padding:16px">${esc(explain(e))}</p><div class="actions"><button onclick="this.closest('dialog').close()">Luk</button></div>`; }
 }
 
 function renderDetail(m, barcode) {
-  const lib = store.lib, cur = lib[m.id] || {};
-  const dir = (m.credits?.crew || []).filter(c => c.job === 'Director').map(c => c.name).join(', ');
+  const tv = m.type === 'tv', key = keyOf(m.type, m.id);
+  const title = m.title || m.name, origTitle = m.original_title || m.original_name, date = m.release_date || m.first_air_date || '';
+  const imdb = m.imdb_id || m.external_ids?.imdb_id;
+  const lib = store.lib, cur = lib[key] || {};
+  const dir = tv ? (m.created_by || []).map(c => c.name).join(', ') : (m.credits?.crew || []).filter(c => c.job === 'Director').map(c => c.name).join(', ');
   const writers = [...new Set((m.credits?.crew || []).filter(c => ['Screenplay', 'Writer', 'Story'].includes(c.job)).map(c => c.name))].join(', ');
   const cast = (m.credits?.cast || []).slice(0, 12);
   const trailer = (m.videos?.results || []).filter(v => v.site === 'YouTube' && v.type === 'Trailer').sort((a, b) => (b.iso_639_1 === 'da') - (a.iso_639_1 === 'da'))[0];
   const dk = m['watch/providers']?.results?.DK || {};
   const prov = [...(dk.flatrate || []), ...(dk.rent || []), ...(dk.buy || [])].map(p => p.provider_name);
-  const cert = (m.release_dates?.results || []).find(r => r.iso_3166_1 === 'DK')?.release_dates?.map(r => r.certification).find(Boolean);
-  const mins = m.runtime ? `${Math.floor(m.runtime / 60)}t ${m.runtime % 60}m` : '';
+  const cert = tv ? (m.content_ratings?.results || []).find(r => r.iso_3166_1 === 'DK')?.rating : (m.release_dates?.results || []).find(r => r.iso_3166_1 === 'DK')?.release_dates?.map(r => r.certification).find(Boolean);
+  const rt = tv ? m.episode_run_time?.[0] : m.runtime;
+  const mins = rt ? (rt >= 60 ? `${Math.floor(rt / 60)}t ${rt % 60}m` : `${rt} min`) : '';
+  const tvInfo = tv ? [m.number_of_seasons && `${m.number_of_seasons} sæsoner`, m.number_of_episodes && `${m.number_of_episodes} afsnit`, m.status].filter(Boolean).join(', ') : '';
   const money = n => n ? '$' + n.toLocaleString('da-DK') : '';
-  const meta = [m.release_date?.slice(0, 4), mins, cert && 'Aldersgr. ' + cert, m.vote_average ? `★ ${m.vote_average.toFixed(1)} (${m.vote_count})` : ''].filter(Boolean).join(' · ');
+  const meta = [tv && 'Serie', date.slice(0, 4), tvInfo, mins, cert && 'Aldersgr. ' + cert, m.vote_average ? `★ ${m.vote_average.toFixed(1)} (${m.vote_count})` : ''].filter(Boolean).join(' · ');
   const chips = a => a?.length ? `<div class="chips">${a.map(x => `<span>${esc(x)}</span>`).join('')}</div>` : '';
   const sec = (t, h) => h ? `<h3>${t}</h3>${h}` : '';
   const dlg = $('#detail');
   dlg.innerHTML = `
     <div class="d-head">
       ${m.poster_path ? `<img src="${IMG}w342${m.poster_path}" alt="">` : ''}
-      <div><h2>${esc(m.title)}</h2>
-        ${m.original_title !== m.title ? `<div class="meta">${esc(m.original_title)}</div>` : ''}
+      <div><h2>${esc(title)}</h2>
+        ${origTitle && origTitle !== title ? `<div class="meta">${esc(origTitle)}</div>` : ''}
         <div class="meta">${esc(meta)}</div>
         ${m.tagline ? `<p><em>${esc(m.tagline)}</em></p>` : ''}
         ${barcode || cur.barcode ? `<div class="meta">Stregkode: ${esc(barcode || cur.barcode)}</div>` : ''}
@@ -167,22 +182,22 @@ function renderDetail(m, barcode) {
     <div class="d-body">
       ${sec('Handling', m.overview ? `<p>${esc(m.overview)}</p>` : '')}
       ${sec('Genrer', chips((m.genres || []).map(g => g.name)))}
-      ${sec('Instruktør', dir ? `<p>${esc(dir)}</p>` : '')}
+      ${sec(tv ? 'Skabere' : 'Instruktør', dir ? `<p>${esc(dir)}</p>` : '')}
       ${sec('Manuskript', writers ? `<p>${esc(writers)}</p>` : '')}
       ${sec('Medvirkende', cast.length ? `<div class="cast">${cast.map(c => `<div>${c.profile_path ? `<img loading="lazy" src="${IMG}w185${c.profile_path}" alt="">` : '<img alt="">'}<br>${esc(c.name)}<br><small>${esc(c.character || '')}</small></div>`).join('')}</div>` : '')}
       ${sec('Kan ses på (DK)', chips([...new Set(prov)]))}
       ${sec('Produktion', chips((m.production_companies || []).map(c => c.name)))}
       ${sec('Sprog', chips((m.spoken_languages || []).map(l => l.name || l.english_name)))}
       ${sec('Budget / indtjening', (m.budget || m.revenue) ? `<p>${money(m.budget) || '–'} / ${money(m.revenue) || '–'}</p>` : '')}
-      ${sec('Links', `<p>${trailer ? `<a target="_blank" rel="noopener" href="https://www.youtube.com/watch?v=${esc(trailer.key)}">▶ Trailer</a> · ` : ''}<a target="_blank" rel="noopener" href="https://www.themoviedb.org/movie/${m.id}">TMDB</a>${m.imdb_id ? ` · <a target="_blank" rel="noopener" href="https://www.imdb.com/title/${esc(m.imdb_id)}">IMDb</a>` : ''}</p>`)}
+      ${sec('Links', `<p>${trailer ? `<a target="_blank" rel="noopener" href="https://www.youtube.com/watch?v=${esc(trailer.key)}">▶ Trailer</a> · ` : ''}<a target="_blank" rel="noopener" href="https://www.themoviedb.org/${tv ? 'tv' : 'movie'}/${m.id}">TMDB</a>${imdb ? ` · <a target="_blank" rel="noopener" href="https://www.imdb.com/title/${esc(imdb)}">IMDb</a>` : ''}</p>`)}
     </div>
     <div class="actions"><button onclick="this.closest('dialog').close()">Luk</button></div>`;
   dlg.querySelectorAll('[data-f]').forEach(b => b.onclick = () => {
     const l = store.lib;
-    const e = l[m.id] || { id: m.id, title: m.title, year: m.release_date?.slice(0, 4), poster: m.poster_path, added: Date.now() };
+    const e = l[key] || { id: m.id, type: m.type, title, year: date.slice(0, 4), poster: m.poster_path, added: Date.now() };
     e[b.dataset.f] = !e[b.dataset.f];
     if (barcode) e.barcode = barcode;
-    if (e.owned || e.seen || e.wish) l[m.id] = e; else delete l[m.id];
+    if (e.owned || e.seen || e.wish) l[key] = e; else delete l[key];
     store.save(l);
     b.classList.toggle('on', !!e[b.dataset.f]);
     renderLib();
