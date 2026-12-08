@@ -7,6 +7,8 @@ const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt
 const store = {
   get key() { return localStorage.getItem('tmdbKey') || ''; },
   set key(v) { localStorage.setItem('tmdbKey', v.trim()); },
+  get worker() { return localStorage.getItem('worker') || ''; },
+  set worker(v) { localStorage.setItem('worker', v.trim().replace(/\/+$/, '')); },
   get lib() { try { return JSON.parse(localStorage.getItem('lib') || '{}'); } catch { return {}; } },
   save(l) { localStorage.setItem('lib', JSON.stringify(l)); }
 };
@@ -29,7 +31,8 @@ async function tmdb(path, params = {}) {
 
 // Stregkode -> produkttitler (gratis prøve-API; dækning af danske udgaver varierer)
 async function lookupBarcode(code) {
-  const r = await fetch('https://api.upcitemdb.com/prod/trial/lookup?upc=' + encodeURIComponent(code));
+  if (!store.worker) throw new Error('Ingen Worker-adresse sat under ⚙️');
+  const r = await fetch(store.worker + '?upc=' + encodeURIComponent(code));
   if (r.status === 429) throw new Error('RATE');
   if (!r.ok) throw new Error('LOOKUP ' + r.status);
   const j = await r.json();
@@ -228,8 +231,8 @@ $('#scanClose').onclick = stopScan;
 $('#scanner').addEventListener('cancel', () => { scanning = false; zxingControls?.stop(); stream?.getTracks().forEach(t => t.stop()); });
 
 // ---------- indstillinger / backup ----------
-$('#settingsBtn').onclick = () => { $('#keyInput').value = store.key; $('#settings').showModal(); };
-$('#settingsSave').onclick = () => { store.key = $('#keyInput').value; $('#settings').close(); msg(''); };
+$('#settingsBtn').onclick = () => { $('#keyInput').value = store.key; $('#workerInput').value = store.worker; $('#settings').showModal(); };
+$('#settingsSave').onclick = () => { store.key = $('#keyInput').value; store.worker = $('#workerInput').value; $('#settings').close(); msg(''); };
 $('#settingsClose').onclick = () => $('#settings').close();
 $('#exportBtn').onclick = () => {
   const a = document.createElement('a');
