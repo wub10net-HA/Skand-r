@@ -7,6 +7,8 @@ const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt
 const store = {
   get key() { return localStorage.getItem('tmdbKey') || ''; },
   set key(v) { localStorage.setItem('tmdbKey', v.trim()); },
+  get omdb() { return localStorage.getItem('omdbKey') || ''; },
+  set omdb(v) { localStorage.setItem('omdbKey', v.trim()); },
   get worker() { return localStorage.getItem('worker') || ''; },
   set worker(v) { localStorage.setItem('worker', v.trim().replace(/\/+$/, '')); },
   get lib() { try { return JSON.parse(localStorage.getItem('lib') || '{}'); } catch { return {}; } },
@@ -56,6 +58,34 @@ function titleCandidates(raw) {
   const words = cleanTitle(raw).split(' ');
   for (let n = words.length - 1; n >= 1; n--) add(words.slice(0, n).join(' '));
   return out;
+}
+
+// ---------- IMDb-rating via OMDb (valgfri) ----------
+async function omdbRatings(imdbId) {
+  const cache = JSON.parse(localStorage.getItem('omdbCache') || '{}');
+  const hit = cache[imdbId];
+  if (hit && Date.now() - hit.t < 7 * 864e5) return hit.d;
+  const r = await fetch(`https://www.omdbapi.com/?i=${encodeURIComponent(imdbId)}&apikey=${encodeURIComponent(store.omdb)}`);
+  const j = await r.json();
+  if (j.Response === 'False') throw new Error(j.Error || 'OMDb');
+  const d = {
+    imdb: j.imdbRating !== 'N/A' ? j.imdbRating : '',
+    votes: j.imdbVotes !== 'N/A' ? j.imdbVotes : '',
+    rt: (j.Ratings || []).find(x => x.Source === 'Rotten Tomatoes')?.Value || '',
+    meta: j.Metascore !== 'N/A' ? j.Metascore : ''
+  };
+  cache[imdbId] = { t: Date.now(), d };
+  try { localStorage.setItem('omdbCache', JSON.stringify(cache)); } catch {}
+  return d;
+}
+async function showExtRatings(imdbId) {
+  const el = $('#extRatings');
+  if (!el || !imdbId || !store.omdb) return;
+  try {
+    const d = await omdbRatings(imdbId);
+    const parts = [d.imdb && `IMDb ★ ${d.imdb}${d.votes ? ` (${d.votes})` : ''}`, d.rt && `🍅 ${d.rt}`, d.meta && `Metacritic ${d.meta}`].filter(Boolean);
+    if ($('#extRatings') === el) el.textContent = parts.join(' · ');
+  } catch (e) { if ($('#extRatings') === el) el.textContent = 'IMDb-rating kunne ikke hentes (' + e.message + ')'; }
 }
 
 // ---------- film og serier ----------
@@ -182,6 +212,7 @@ function renderDetail(m, barcode) {
       <div><h2>${esc(title)}</h2>
         ${origTitle && origTitle !== title ? `<div class="meta">${esc(origTitle)}</div>` : ''}
         <div class="meta">${esc(meta)}</div>
+        <div class="meta" id="extRatings"></div>
         ${m.tagline ? `<p><em>${esc(m.tagline)}</em></p>` : ''}
         ${barcode || cur.barcode ? `<div class="meta">Stregkode: ${esc(barcode || cur.barcode)}</div>` : ''}
       </div>
@@ -204,6 +235,7 @@ function renderDetail(m, barcode) {
       ${sec('Links', `<p>${trailer ? `<a target="_blank" rel="noopener" href="https://www.youtube.com/watch?v=${esc(trailer.key)}">▶ Trailer</a> · ` : ''}<a target="_blank" rel="noopener" href="https://www.themoviedb.org/${tv ? 'tv' : 'movie'}/${m.id}">TMDB</a>${imdb ? ` · <a target="_blank" rel="noopener" href="https://www.imdb.com/title/${esc(imdb)}">IMDb</a>` : ''}</p>`)}
     </div>
     <div class="actions"><button onclick="this.closest('dialog').close()">Luk</button></div>`;
+  showExtRatings(imdb);
   dlg.querySelectorAll('[data-f]').forEach(b => b.onclick = () => {
     const l = store.lib;
     const e = l[key] || { id: m.id, type: m.type, title, year: date.slice(0, 4), poster: m.poster_path, added: Date.now() };
@@ -269,8 +301,8 @@ $('#scanClose').onclick = stopScan;
 $('#scanner').addEventListener('cancel', () => { scanning = false; zxingControls?.stop(); stream?.getTracks().forEach(t => t.stop()); });
 
 // ---------- indstillinger / backup ----------
-$('#settingsBtn').onclick = () => { $('#keyInput').value = store.key; $('#workerInput').value = store.worker; $('#settings').showModal(); };
-$('#settingsSave').onclick = () => { store.key = $('#keyInput').value; store.worker = $('#workerInput').value; $('#settings').close(); msg(''); };
+$('#settingsBtn').onclick = () => { $('#keyInput').value = store.key; $('#workerInput').value = store.worker; $('#omdbInput').value = store.omdb; $('#settings').showModal(); };
+$('#settingsSave').onclick = () => { store.key = $('#keyInput').value; store.worker = $('#workerInput').value; store.omdb = $('#omdbInput').value; $('#settings').close(); msg(''); };
 $('#settingsClose').onclick = () => $('#settings').close();
 $('#exportBtn').onclick = () => {
   const a = document.createElement('a');
