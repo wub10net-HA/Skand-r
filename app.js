@@ -85,8 +85,14 @@ async function handleBarcode(code) {
   const known = Object.values(store.lib).find(m => m.barcode === code);
   if (known) return openDetail(known.id);
   msg(`Slår stregkode ${code} op…`);
+  let titles;
+  try { titles = await lookupBarcode(code); }
+  catch (e) {
+    pendingBarcode = code;
+    $('#q').focus();
+    return msg(`Stregkode ${code} er læst, men automatisk opslag virker ikke herfra (${e.message}). Skriv filmens titel og søg – så gemmes stregkoden på filmen.`, true);
+  }
   try {
-    const titles = await lookupBarcode(code);
     if (!titles.length) { msg(`Stregkoden ${code} blev ikke fundet. Søg på titel i stedet.`, true); $('#q').focus(); pendingBarcode = code; return; }
     for (const t of titles) {
       const q = cleanTitle(t);
