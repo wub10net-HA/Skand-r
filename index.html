@@ -1,0 +1,78 @@
+<!DOCTYPE html>
+<html lang="da">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#0f1115">
+<link rel="manifest" href="manifest.json">
+<link rel="icon" href="icon.svg">
+<link rel="stylesheet" href="style.css">
+<title>Skandér</title>
+</head>
+<body>
+<header>
+  <h1>🎬 Skandér</h1>
+  <button id="settingsBtn" aria-label="Indstillinger">⚙️</button>
+</header>
+<main>
+  <nav class="tabs">
+    <button data-tab="search" class="on">Søg</button>
+    <button data-tab="lib">Samling <span id="count"></span></button>
+  </nav>
+
+  <section id="tab-search">
+    <form id="searchForm" class="row">
+      <input id="q" type="search" placeholder="Søg på filmtitel…" autocomplete="off">
+      <button type="submit">Søg</button>
+      <button type="button" id="scanBtn" title="Scan stregkode">📷</button>
+    </form>
+    <form id="eanForm" class="row small">
+      <input id="ean" inputmode="numeric" placeholder="…eller skriv stregkode (EAN)">
+      <button type="submit">Slå op</button>
+    </form>
+    <p id="msg" class="msg"></p>
+    <div id="results" class="grid"></div>
+  </section>
+
+  <section id="tab-lib" hidden>
+    <div class="row">
+      <select id="filter">
+        <option value="all">Alle</option>
+        <option value="owned">Ejer</option>
+        <option value="seen">Set</option>
+        <option value="wish">Ønskeliste</option>
+      </select>
+      <input id="libq" type="search" placeholder="Filtrér…">
+    </div>
+    <div id="libGrid" class="grid"></div>
+    <p id="libEmpty" class="msg" hidden>Ingen film endnu. Søg eller scan for at tilføje.</p>
+  </section>
+  <footer class="attr">Privat projekt. Denne app bruger TMDB's API, men er ikke godkendt eller certificeret af TMDB. Filmdata og billeder: <a href="https://www.themoviedb.org" target="_blank" rel="noopener">TMDB</a>.</footer>
+</main>
+
+<dialog id="detail"></dialog>
+
+<dialog id="scanner">
+  <video id="video" playsinline muted></video>
+  <div class="aim"></div>
+  <p id="scanMsg" class="msg">Ret kameraet mod stregkoden</p>
+  <button id="scanClose">Luk</button>
+</dialog>
+
+<dialog id="settings">
+  <h2>Indstillinger</h2>
+  <label>TMDB API-nøgle (v3 key eller v4 token)
+    <input id="keyInput" type="password" placeholder="Indsæt din nøgle" autocomplete="off">
+  </label>
+  <p class="hint">Gratis nøgle: themoviedb.org → Indstillinger → API. Gemmes kun på denne enhed.</p>
+  <div class="row">
+    <button id="exportBtn">Eksportér samling</button>
+    <button id="importBtn">Importér</button>
+    <input id="importFile" type="file" accept="application/json" hidden>
+  </div>
+  <div class="row"><button id="settingsSave" class="primary">Gem</button><button id="settingsClose">Luk</button></div>
+</dialog>
+
+<script src="app.js" type="module"></script>
+</body>
+</html>
