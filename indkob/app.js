@@ -1,6 +1,6 @@
 const DEFAULT_CATS=["Frugt & grønt","Mejeri","Kød & fisk","Brød","Kolonial","Frost","Drikke","Husholdning","Andet"];
 const load=(k,d)=>{try{return JSON.parse(localStorage.getItem(k))??d}catch{return d}};
-let items=load("items",[]), offers=load("offers",[]);
+let items=load("items",[]), offers=load("offers",[]), tombs=load("tombs",{});
 const $=id=>document.getElementById(id);
 const norm=s=>s.toLowerCase().trim();
 const allCats=()=>[...new Set([...DEFAULT_CATS,...items.map(i=>i.cat)])];
@@ -14,7 +14,9 @@ const GUESS={"Frugt & grønt":/æble|banan|agurk|tomat|salat|kartof|løg|gulerod
 "Kolonial":/mel|sukker|pasta|ris|havre|müsli|konserves|olie|krydder|sauce|ketchup|bønner/};
 const guessCat=n=>Object.keys(GUESS).find(c=>GUESS[c].test(norm(n)))||"Andet";
 
-const save=()=>{localStorage.setItem("items",JSON.stringify(items));localStorage.setItem("offers",JSON.stringify(offers));render()};
+const save=(sync=true)=>{localStorage.setItem("items",JSON.stringify(items));localStorage.setItem("offers",JSON.stringify(offers));localStorage.setItem("tombs",JSON.stringify(tombs));render();if(sync)queueSync()};
+// Slettede varer huskes som markeringer, så en sletning også når den anden telefon
+const removeItems=pred=>{const now=Date.now();for(const i of items)if(pred(i))tombs[i.id]=now;items=items.filter(i=>!pred(i))};
 
 function matchOffers(item){
   const w=norm(item.name).split(/\s+/).filter(x=>x.length>2);
@@ -43,7 +45,7 @@ function render(){
     for(const i of its.sort((a,b)=>a.done-b.done)){
       const d=document.createElement("div");d.className="item"+(i.done?" done":"");
       const cb=document.createElement("input");cb.type="checkbox";cb.checked=i.done;cb.id="i"+i.id;
-      cb.onchange=()=>{i.done=cb.checked;save()};
+      cb.onchange=()=>{i.done=cb.checked;i.u=Date.now();save()};
       const l=document.createElement("label");l.htmlFor=cb.id;l.append(i.name);
       for(const o of matchOffers(i).sort((a,b)=>(a.price??1e9)-(b.price??1e9))){
         const r=document.createElement("small");r.className="offer";
@@ -55,7 +57,7 @@ function render(){
         l.append(r);
       }
       const x=document.createElement("button");x.className="del";x.textContent="✕";x.setAttribute("aria-label","Slet "+i.name);
-      x.onclick=()=>{items=items.filter(j=>j!==i);save()};
+      x.onclick=()=>{removeItems(j=>j===i);save()};
       d.append(cb,l,x);s.append(d);
     }
     list.append(s);
@@ -64,14 +66,14 @@ function render(){
 
 function addItem(name,cat){
   name=name.trim();if(!name)return false;
-  items.push({id:Date.now()+Math.random(),name,cat:(cat||"").trim()||guessCat(name),done:false});return true;
+  items.push({id:Date.now()+Math.random(),name,cat:(cat||"").trim()||guessCat(name),done:false,u:Date.now()});return true;
 }
 
 $("form").onsubmit=e=>{
   e.preventDefault();
   if(addItem($("name").value,$("cat").value)){$("name").value="";save();$("name").focus()}
 };
-$("clear").onclick=()=>{items=items.filter(i=>!i.done);save()};
+$("clear").onclick=()=>{removeItems(i=>i.done);save()};
 // To-trins bekræftelse (virker også hvor confirm() er blokeret)
 function armed(btn,label,fn){
   const orig=btn.textContent;let t;
@@ -81,7 +83,7 @@ function armed(btn,label,fn){
     t=setTimeout(()=>{delete btn.dataset.arm;btn.textContent=orig},3000);
   };
 }
-armed($("delList"),"",()=>{if(items.length){items=[];save();status("Indkøbslisten er slettet.")}});
+armed($("delList"),"",()=>{if(items.length){removeItems(()=>true);save();status("Indkøbslisten er slettet.")}});
 armed($("delOffers"),"",()=>{offers=[];save();status("Tilbud er slettet.")});
 
 // Tilbud: manuelt eller via import. Format ved import: butik;vare;pris;til-dato (kun butik og vare er påkrævet)
@@ -191,6 +193,58 @@ function importRows(rows){
 }
 $("pasteBtn").onclick=()=>$("dlg").showModal();
 $("dlg").addEventListener("close",()=>{if($("dlg").returnValue==="ok"){importLines($("paste").value.split(/\r?\n/));$("paste").value=""}});
+
+// ---- Fælles liste (synk via Cloudflare Worker) ----
+const syncCfg=()=>({url:(localStorage.getItem("syncUrl")||"").replace(/\/+$/,""),code:localStorage.getItem("syncCode")||""});
+let syncTimer=null,syncBusy=false,syncAgain=false;
+const syncMsg=t=>{$("syncState").textContent=t};
+function toDoc(){
+  const live=items.map(i=>({id:i.id,name:i.name,cat:i.cat,done:!!i.done,u:i.u||0}));
+  const dead=Object.entries(tombs).map(([id,u])=>({id:isNaN(+id)?id:+id,name:"",cat:"",done:false,u,del:true}));
+  return [...live,...dead];
+}
+function mergeIn(remote){
+  const m=new Map();
+  for(const it of [...toDoc(),...remote]){
+    const cur=m.get(it.id),u=it.u||0,cu=cur?cur.u||0:-1;
+    if(!cur||u>cu||(u===cu&&it.del&&!cur.del))m.set(it.id,it);
+  }
+  const cutoff=Date.now()-30*864e5,all=[...m.values()];
+  items=all.filter(i=>!i.del).map(i=>({id:i.id,name:i.name,cat:i.cat,done:!!i.done,u:i.u||0}));
+  tombs={};for(const i of all)if(i.del&&(i.u||0)>=cutoff)tombs[i.id]=i.u;
+  return all;
+}
+async function syncNow(){
+  const {url,code}=syncCfg();
+  if(!url||!code){syncMsg("Ikke slået til");return}
+  if(syncBusy){syncAgain=true;return}
+  syncBusy=true;
+  try{
+    const q=`${url}/list?code=${encodeURIComponent(code)}`;
+    const g=await fetch(q);if(!g.ok)throw new Error(g.status===400?"Ugyldig kode":"Fejl "+g.status);
+    const before=JSON.stringify([items,tombs]);
+    mergeIn((await g.json()).items||[]);
+    const p=await fetch(q,{method:"PUT",headers:{"Content-Type":"application/json"},body:JSON.stringify({items:toDoc()})});
+    if(!p.ok)throw new Error("Fejl "+p.status);
+    if(JSON.stringify([items,tombs])!==before)save(false);
+    syncMsg("Synkroniseret "+new Date().toLocaleTimeString("da-DK",{hour:"2-digit",minute:"2-digit"}));
+  }catch(e){syncMsg("Offline – prøver igen ("+(e.message||"fejl")+")")}
+  finally{syncBusy=false;if(syncAgain){syncAgain=false;queueSync()}}
+}
+function queueSync(){clearTimeout(syncTimer);syncTimer=setTimeout(syncNow,800)}
+const randCode=()=>{const c="abcdefghjkmnpqrstuvwxyz23456789";const b=crypto.getRandomValues(new Uint8Array(12));return [...b].map(x=>c[x%c.length]).join("")};
+$("syncBtn").onclick=()=>{const c=syncCfg();$("syncUrl").value=c.url;$("syncCode").value=c.code;$("syncDlg").showModal()};
+$("syncNew").onclick=()=>{$("syncCode").value=randCode()};
+$("syncOff").onclick=()=>{localStorage.removeItem("syncCode");localStorage.removeItem("syncUrl");$("syncDlg").close();syncMsg("Ikke slået til")};
+$("syncDlg").addEventListener("close",()=>{
+  if($("syncDlg").returnValue!=="ok")return;
+  localStorage.setItem("syncUrl",$("syncUrl").value.trim());
+  localStorage.setItem("syncCode",$("syncCode").value.trim());
+  syncNow();
+});
+document.addEventListener("visibilitychange",()=>{if(!document.hidden)syncNow()});
+setInterval(()=>{if(!document.hidden)syncNow()},20000);
+syncNow();
 
 render();
 if("serviceWorker"in navigator)navigator.serviceWorker.register("sw.js").catch(()=>{});

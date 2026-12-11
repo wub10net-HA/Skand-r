@@ -21,7 +21,7 @@
       <svg class="logo" viewBox="0 0 48 48" aria-hidden="true"><rect width="48" height="48" rx="12" fill="#f4b73f"/><path d="M11 18h26l-3 15a3 3 0 0 1-3 2.4H17a3 3 0 0 1-3-2.4z" fill="#14573a"/><path d="M17 18a7 7 0 0 1 14 0" fill="none" stroke="#14573a" stroke-width="3" stroke-linecap="round"/><path d="M19 24v6M24 24v6M29 24v6" stroke="#f4b73f" stroke-width="2.4" stroke-linecap="round"/></svg>
       <div><h1>Indkøbsliste</h1><p class="sub">Nyborg</p></div>
     </div>
-    <div class="prog" aria-live="polite"><span id="progText">0 af 0 købt</span><div class="bar-track"><div id="progBar"></div></div></div>
+    <div class="prog" aria-live="polite"><button id="syncBtn" class="sync" type="button"><span id="syncState">Ikke slået til</span> · Fælles liste</button><span id="progText">0 af 0 købt</span><div class="bar-track"><div id="progBar"></div></div></div>
   </div>
 </header>
 
@@ -68,6 +68,12 @@
   <label>Gælder til<input id="oUntil" type="date"></label></div>
   <div class="acts"><button value="cancel" formnovalidate>Annullér</button> <button class="primary" value="ok">Gem</button></div>
 </form></dialog>
+<dialog id="syncDlg"><form method="dialog"><h2>Fælles liste</h2>
+<p>Alle, der bruger samme kode, deler listen. Opret en kode på den ene telefon og skriv den samme kode på den anden.</p>
+<label>Adresse til synk-serveren<input id="syncUrl" placeholder="https://indkob-sync.dit-navn.workers.dev" autocapitalize="off" autocorrect="off"></label>
+<label>Delekode<input id="syncCode" placeholder="mindst 8 tegn" autocapitalize="off" autocorrect="off"></label>
+<div class="acts"><button id="syncNew" type="button">Lav ny kode</button> <button id="syncOff" type="button">Slå fra</button></div>
+<div class="acts"><button value="cancel">Annullér</button> <button class="primary" value="ok">Gem og synkroniser</button></div></form></dialog>
 <script src="stores.js"></script>
 <script src="app.js"></script>
 </body>
