@@ -1,0 +1,74 @@
+<!doctype html>
+<html lang="da">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#14573a">
+<link rel="manifest" href="manifest.json">
+<link rel="icon" href="icon.svg">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Indkøb">
+<title>Indkøbsliste</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header class="top">
+  <div class="top-in">
+    <div class="brand">
+      <svg class="logo" viewBox="0 0 48 48" aria-hidden="true"><rect width="48" height="48" rx="12" fill="#f4b73f"/><path d="M11 18h26l-3 15a3 3 0 0 1-3 2.4H17a3 3 0 0 1-3-2.4z" fill="#14573a"/><path d="M17 18a7 7 0 0 1 14 0" fill="none" stroke="#14573a" stroke-width="3" stroke-linecap="round"/><path d="M19 24v6M24 24v6M29 24v6" stroke="#f4b73f" stroke-width="2.4" stroke-linecap="round"/></svg>
+      <div><h1>Indkøbsliste</h1><p class="sub">Nyborg</p></div>
+    </div>
+    <div class="prog" aria-live="polite"><span id="progText">0 af 0 købt</span><div class="bar-track"><div id="progBar"></div></div></div>
+  </div>
+</header>
+
+<div class="wrap">
+  <form id="form" class="add">
+    <input id="name" placeholder="Tilføj vare…" autocomplete="off" required aria-label="Vare">
+    <input id="cat" list="cats" placeholder="Kategori" aria-label="Kategori"><datalist id="cats"></datalist>
+    <button class="primary">Tilføj</button>
+  </form>
+
+  <section class="tools" aria-label="Værktøjer">
+    <button id="find" class="hero-btn"><span>Find tilbud</span><small>Tjek listen mod gemte tilbud</small></button>
+    <div class="grp"><h3>Varer</h3>
+      <button id="imp">Importér fil</button>
+      <button id="pasteBtn">Indsæt tekst</button>
+    </div>
+    <div class="grp"><h3>Tilbud</h3>
+      <button id="avis">Tilbudsaviser</button>
+      <button id="addOffer">Tilføj tilbud</button>
+      <button id="impOffers">Importér tilbud</button>
+    </div>
+    <input type="file" id="fileOffers" accept=".txt,.csv,.tsv,.xlsx,.xls,.docx" hidden>
+    <input type="file" id="file" accept=".txt,.csv,.tsv,.md,.xlsx,.xls,.docx" hidden>
+  </section>
+  <p id="status" class="status" role="status"></p>
+
+  <main id="list"></main>
+
+  <footer class="clean">
+    <button id="clear">Ryd købte</button>
+    <button id="delList" class="danger">Slet liste</button>
+    <button id="delOffers" class="danger">Slet tilbud</button>
+  </footer>
+</div>
+
+<dialog id="dlg"><form method="dialog"><h2>Indsæt tekst</h2><p>Fx fra Notes. Én vare pr. linje.</p><textarea id="paste" rows="8"></textarea><div class="acts"><button value="cancel">Annullér</button> <button id="pasteOk" class="primary" value="ok">Importér</button></div></form></dialog>
+<dialog id="findDlg"><h2>Tilbud</h2><div id="findOut"></div><form method="dialog" class="acts"><button class="primary">Luk</button></form></dialog>
+<dialog id="avisDlg"><h2>Tilbudsaviser</h2><p>Åbn butikkens avis, find tilbud og tilføj dem her.</p><div id="avisLinks"></div><form method="dialog" class="acts"><button class="primary">Luk</button></form></dialog>
+<dialog id="offerDlg"><form id="offerForm" method="dialog">
+  <h2>Tilføj tilbud</h2>
+  <label>Butik<select id="oStore"></select></label>
+  <label>Vare<input id="oName" placeholder="Fx Letmælk" required></label>
+  <div class="two"><label>Pris (kr)<input id="oPrice" type="number" step="0.01" min="0" placeholder="9,95"></label>
+  <label>Gælder til<input id="oUntil" type="date"></label></div>
+  <div class="acts"><button value="cancel" formnovalidate>Annullér</button> <button class="primary" value="ok">Gem</button></div>
+</form></dialog>
+<script src="stores.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
