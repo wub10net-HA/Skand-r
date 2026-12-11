@@ -96,3 +96,6 @@ dialog button.primary{background:var(--green2);color:#fff}
 
 .sync{display:block;background:none;border:0;color:#fff;opacity:.85;font-size:.8rem;padding:0 0 .3rem;min-height:0;text-align:left;text-decoration:underline;text-underline-offset:3px}
 #syncCode{font-family:ui-monospace,Menlo,monospace}
+.offer .unit{color:var(--muted,#667);font-size:.85em}
+.offer .best{background:#14573a;color:#fff;border-radius:99px;padding:1px 7px;font-size:.75em;font-weight:700}
+.offer .sale{background:#f4b73f;color:#3a2800;border-radius:99px;padding:1px 7px;font-size:.75em;font-weight:700}
