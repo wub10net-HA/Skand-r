@@ -1,0 +1,6 @@
+[
+ {"store":"netto","name":"Lurpak saltet smør 200 g","price":7.95,"original":19.95,"until":"2026-12-11"},
+ {"store":"bilka","name":"Lurpak saltet smør 200 g","price":7.95,"original":21.95,"until":"2026-12-17"},
+ {"store":"lidl","name":"Lurpak smør 200 g","price":9.95,"until":"2026-12-12"},
+ {"store":"rema","name":"Lurpak smør 200 g","price":7,"original":19.95,"from":"2026-12-13","until":"2026-12-19"}
+]
