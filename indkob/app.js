@@ -18,10 +18,18 @@ const save=(sync=true)=>{localStorage.setItem("items",JSON.stringify(items));loc
 // Slettede varer huskes som markeringer, så en sletning også når den anden telefon
 const removeItems=pred=>{const now=Date.now();for(const i of items)if(pred(i))tombs[i.id]=now;items=items.filter(i=>!pred(i))};
 
+const STOP=new Set(["til","med","uden","og","i","af","m","u"]);
+const wordsOf=s=>norm(s).split(/[^a-zæøåéü0-9]+/).filter(Boolean);
+// Ordene i varen skal findes i tilbuddets navn: korte ord (1-2 tegn) som helt ord,
+// 3 tegn som ordstart, længere ord må også stå inde i et sammensat ord (skyr → skyrdrik).
 function matchOffers(item){
-  const w=norm(item.name).split(/\s+/).filter(x=>x.length>2);
+  const iw=wordsOf(item.name).filter(w=>!STOP.has(w));
   const today=new Date().toISOString().slice(0,10);
-  return offers.filter(o=>{if(o.until&&o.until<today)return false;const on=norm(o.name);return w.some(x=>on.includes(x))||on.includes(norm(item.name))});
+  return offers.filter(o=>{
+    if(o.until&&o.until<today)return false;
+    const ow=wordsOf(o.name);
+    return iw.some(w=>w.length<=2?ow.includes(w):w.length===3?ow.some(x=>x.startsWith(w)):ow.some(x=>x.includes(w)));
+  });
 }
 
 const CAT_COLORS={"Frugt & grønt":"#4caf50","Mejeri":"#5aa9e6","Kød & fisk":"#e0605e","Brød":"#d9a45b","Kolonial":"#b08968","Frost":"#74c7d9","Drikke":"#9b7fd1","Husholdning":"#8a9ba8","Andet":"#7f8c8d"};

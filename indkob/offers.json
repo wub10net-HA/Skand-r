@@ -1,6 +1,468 @@
 [
- {"store":"netto","name":"Lurpak saltet smør 200 g","price":7.95,"original":19.95,"until":"2026-12-11"},
- {"store":"bilka","name":"Lurpak saltet smør 200 g","price":7.95,"original":21.95,"until":"2026-12-17"},
- {"store":"lidl","name":"Lurpak smør 200 g","price":9.95,"until":"2026-12-12"},
- {"store":"rema","name":"Lurpak smør 200 g","price":7,"original":19.95,"from":"2026-12-13","until":"2026-12-19"}
+ {
+  "store": "rema",
+  "name": "Letmælk 1,5% (Arla Lactofree) 1 l",
+  "price": 12,
+  "original": 16.95,
+  "until": "2026-12-12"
+ },
+ {
+  "store": "netto",
+  "name": "Letmælk 1,5% laktosefri 1 l",
+  "price": 14,
+  "original": 17.05,
+  "until": "2026-12-11"
+ },
+ {
+  "store": "netto",
+  "name": "Lurpak saltet smør 200 g",
+  "price": 7.95,
+  "original": 19.95,
+  "until": "2026-12-11"
+ },
+ {
+  "store": "bilka",
+  "name": "Lurpak saltet smør 200 g",
+  "price": 7.95,
+  "original": 21.95,
+  "until": "2026-12-17"
+ },
+ {
+  "store": "lidl",
+  "name": "Lurpak smør 200 g",
+  "price": 9.95,
+  "until": "2026-12-12"
+ },
+ {
+  "store": "rema",
+  "name": "Lurpak smør 200 g",
+  "price": 7,
+  "original": 19.95,
+  "from": "2026-12-13",
+  "until": "2026-12-19"
+ },
+ {
+  "store": "netto",
+  "name": "Kærgården smørbar 200 g",
+  "price": 7.5,
+  "original": 18.95,
+  "from": "2026-12-12",
+  "until": "2026-12-18"
+ },
+ {
+  "store": "netto",
+  "name": "Æg: skrabeæg M/L 8 stk",
+  "price": 10,
+  "original": 29.55,
+  "until": "2026-12-11"
+ },
+ {
+  "store": "bilka",
+  "name": "Æg: frilandsæg 10 stk",
+  "price": 22,
+  "original": 40.95,
+  "until": "2026-12-17"
+ },
+ {
+  "store": "foetex",
+  "name": "Æg: økologiske æg M/L 8 stk",
+  "price": 18,
+  "original": 33.55,
+  "until": "2026-12-17"
+ },
+ {
+  "store": "kvickly",
+  "name": "Revet ost: mexitopping 175 g",
+  "price": 13,
+  "until": "2026-12-17"
+ },
+ {
+  "store": "superbrugsen",
+  "name": "Revet ost: mexitopping 175 g",
+  "price": 13,
+  "until": "2026-12-17"
+ },
+ {
+  "store": "netto",
+  "name": "Cheddar 35% 200 g",
+  "price": 20,
+  "original": 28.5,
+  "until": "2026-12-11"
+ },
+ {
+  "store": "foetex",
+  "name": "Cheddar ekstra modnet 48+ 200 g",
+  "price": 32,
+  "original": 34,
+  "until": "2026-12-17"
+ },
+ {
+  "store": "foetex",
+  "name": "Naturel yoghurt 0,1% 1 l",
+  "price": 20,
+  "until": "2026-12-11"
+ },
+ {
+  "store": "rema",
+  "name": "Skyr vanilje øko 450 g",
+  "price": 15,
+  "original": 20.1,
+  "until": "2026-12-12"
+ },
+ {
+  "store": "netto",
+  "name": "Skyr vanilje 0,2% 1 kg",
+  "price": 22,
+  "original": 24,
+  "from": "2026-12-12",
+  "until": "2026-12-18"
+ },
+ {
+  "store": "rema",
+  "name": "Madlavningsfløde 13% (Arla Lactofree) 300 ml",
+  "price": 12,
+  "original": 15.95,
+  "until": "2026-12-12"
+ },
+ {
+  "store": "netto",
+  "name": "Solsikkerugbrød 950 g",
+  "price": 8,
+  "original": 26.5,
+  "until": "2026-12-11"
+ },
+ {
+  "store": "rema",
+  "name": "Solsikkerugbrød 750 g",
+  "price": 8,
+  "original": 22.5,
+  "until": "2026-12-12"
+ },
+ {
+  "store": "rema",
+  "name": "Solsikkerugbrød 950 g",
+  "price": 8,
+  "original": 26.5,
+  "from": "2026-12-13",
+  "until": "2026-12-19"
+ },
+ {
+  "store": "netto",
+  "name": "Solsikkerugbrød (Kohberg) 750 g",
+  "price": 9,
+  "original": 22.5,
+  "from": "2026-12-12",
+  "until": "2026-12-18"
+ },
+ {
+  "store": "lidl",
+  "name": "Sødmælksfranskbrød (Schulstad) 600 g – franskbrød",
+  "price": 15,
+  "until": "2026-12-12"
+ },
+ {
+  "store": "netto",
+  "name": "Tortillawraps – tortillas (Santa Maria) 371 g",
+  "price": 19.95,
+  "original": 24.95
+ },
+ {
+  "store": "foetex",
+  "name": "Tortillawraps – tortillas (Santa Maria) 370 g",
+  "price": 20,
+  "original": 29.95,
+  "until": "2026-12-17"
+ },
+ {
+  "store": "kvickly",
+  "name": "Bananer øko storkøb 1,3 kg",
+  "price": 24,
+  "until": "2026-12-17"
+ },
+ {
+  "store": "superbrugsen",
+  "name": "Bananer øko storkøb 1,3 kg",
+  "price": 24,
+  "until": "2026-12-17"
+ },
+ {
+  "store": "netto",
+  "name": "Avocado spisemodne øko 3 stk",
+  "price": 25,
+  "original": 32,
+  "until": "2026-12-11"
+ },
+ {
+  "store": "kvickly",
+  "name": "Avocado soft ripe 3 stk",
+  "price": 26,
+  "until": "2026-12-17"
+ },
+ {
+  "store": "superbrugsen",
+  "name": "Avocado soft ripe 3 stk",
+  "price": 26,
+  "until": "2026-12-17"
+ },
+ {
+  "store": "netto",
+  "name": "Broccoli 1 stk",
+  "price": 12,
+  "original": 15,
+  "from": "2026-12-12",
+  "until": "2026-12-18"
+ },
+ {
+  "store": "lidl",
+  "name": "Broccoli økologisk 400 g",
+  "price": 12,
+  "from": "2026-12-13",
+  "until": "2026-12-19"
+ },
+ {
+  "store": "lidl",
+  "name": "Squash 1 stk",
+  "price": 5,
+  "until": "2026-12-12"
+ },
+ {
+  "store": "netto",
+  "name": "Spinat helbladet øko 500 g (frost)",
+  "price": 12,
+  "original": 14,
+  "from": "2026-12-12",
+  "until": "2026-12-18"
+ },
+ {
+  "store": "rema",
+  "name": "Rødløg 500 g",
+  "price": 5,
+  "original": 8,
+  "from": "2026-12-13",
+  "until": "2026-12-19"
+ },
+ {
+  "store": "rema",
+  "name": "Hakket svinekød (grisekød) 8-12% 500 g",
+  "price": 15,
+  "original": 24.95,
+  "until": "2026-12-12"
+ },
+ {
+  "store": "lidl",
+  "name": "Hakket svinekød (grisekød) 300 g",
+  "price": 10,
+  "until": "2026-12-12"
+ },
+ {
+  "store": "superbrugsen",
+  "name": "Hakket svinekød (grisekød) 8-12% 500 g",
+  "price": 15,
+  "original": 35,
+  "until": "2026-12-17"
+ },
+ {
+  "store": "lidl",
+  "name": "Kyllingelårmix 1,5 kg",
+  "price": 39,
+  "until": "2026-12-12"
+ },
+ {
+  "store": "netto",
+  "name": "Kyllingelårmix 600 g",
+  "price": 39,
+  "original": 42.95,
+  "from": "2026-12-12",
+  "until": "2026-12-18"
+ },
+ {
+  "store": "netto",
+  "name": "Frikadeller 250 g",
+  "price": 12,
+  "original": 19.95,
+  "until": "2026-12-11"
+ },
+ {
+  "store": "rema",
+  "name": "Frikadeller 300 g",
+  "price": 29,
+  "from": "2026-12-13",
+  "until": "2026-12-19"
+ },
+ {
+  "store": "netto",
+  "name": "Schwarzwald skinke i skiver 100 g",
+  "price": 10,
+  "original": 14,
+  "until": "2026-12-11"
+ },
+ {
+  "store": "foetex",
+  "name": "Spaghetti øko 500 g",
+  "price": 8,
+  "original": 8.75,
+  "until": "2026-12-17"
+ },
+ {
+  "store": "bilka",
+  "name": "Hakkede tomater (Mutti, fint hakkede) 400 g",
+  "price": 9,
+  "original": 12,
+  "until": "2026-12-17"
+ },
+ {
+  "store": "foetex",
+  "name": "Hakkede tomater øko 400 g",
+  "price": 6,
+  "original": 7.25,
+  "until": "2026-12-17"
+ },
+ {
+  "store": "rema",
+  "name": "Mayonnaise (ægte) 375 g",
+  "price": 12,
+  "original": 22.23,
+  "from": "2026-12-13",
+  "until": "2026-12-19"
+ },
+ {
+  "store": "netto",
+  "name": "Mayonnaise 150 g",
+  "price": 9,
+  "original": 16.14,
+  "from": "2026-12-12",
+  "until": "2026-12-18"
+ },
+ {
+  "store": "superbrugsen",
+  "name": "Mayonnaise i flaske 375 g",
+  "price": 12,
+  "until": "2026-12-17"
+ },
+ {
+  "store": "netto",
+  "name": "Honning (Jakobsens)",
+  "price": 29,
+  "until": "2026-12-11"
+ },
+ {
+  "store": "netto",
+  "name": "Honning blomster øko 1 kg",
+  "price": 65,
+  "until": "2026-12-11"
+ },
+ {
+  "store": "netto",
+  "name": "Appelsinjuice øko 850 ml",
+  "price": 20,
+  "original": 22,
+  "until": "2026-12-11"
+ },
+ {
+  "store": "bilka",
+  "name": "Appelsinjuice m. frugtkød (Innocent) 900 ml",
+  "price": 24,
+  "original": 32.95,
+  "until": "2026-12-17"
+ },
+ {
+  "store": "netto",
+  "name": "Te – Pukka ingefær og rooibos øko 20 breve",
+  "price": 28,
+  "original": 34.95,
+  "until": "2026-12-11"
+ },
+ {
+  "store": "superbrugsen",
+  "name": "Te – Fredsted Irish Cream 16 breve",
+  "price": 16,
+  "until": "2026-12-17"
+ },
+ {
+  "store": "lidl",
+  "name": "Sodavand – Coca-Cola, Sprite eller Fanta 1,5 l",
+  "price": 7,
+  "until": "2026-12-12"
+ },
+ {
+  "store": "rema",
+  "name": "Sodavand – Pepsi Max 1,5 l",
+  "price": 8,
+  "original": 20.53,
+  "until": "2026-12-12"
+ },
+ {
+  "store": "lidl",
+  "name": "Sodavand – Coca-Cola 24 x 33 cl",
+  "price": 69,
+  "from": "2026-12-13",
+  "until": "2026-12-19"
+ },
+ {
+  "store": "rema",
+  "name": "Frosne bær – hindbær øko 200 g",
+  "price": 15,
+  "original": 19.95,
+  "until": "2026-12-12"
+ },
+ {
+  "store": "rema",
+  "name": "Frosne bær – jordbær øko 250 g",
+  "price": 15,
+  "original": 16.95,
+  "until": "2026-12-12"
+ },
+ {
+  "store": "lidl",
+  "name": "Fiskefileter (Rahbek) 400 g",
+  "price": 18,
+  "until": "2026-12-13"
+ },
+ {
+  "store": "bilka",
+  "name": "Fiskefileter panerede 1,5 kg",
+  "price": 69,
+  "original": 85,
+  "until": "2026-12-17"
+ },
+ {
+  "store": "netto",
+  "name": "Fiskefileter panerede 400 g",
+  "price": 15,
+  "from": "2026-12-12",
+  "until": "2026-12-18"
+ },
+ {
+  "store": "foetex",
+  "name": "Tandpasta (Colgate) 75 ml",
+  "price": 25,
+  "original": 30
+ },
+ {
+  "store": "kvickly",
+  "name": "Tandpasta (Zendium Classic) 100 ml",
+  "price": 35,
+  "until": "2026-12-17"
+ },
+ {
+  "store": "bilka",
+  "name": "Håndsæbe parfumefri refill 1 l",
+  "price": 15,
+  "original": 19.95,
+  "until": "2026-12-17"
+ },
+ {
+  "store": "foetex",
+  "name": "Håndsæbe (Palmolive) 300 ml",
+  "price": 12,
+  "original": 15.95,
+  "until": "2026-12-17"
+ },
+ {
+  "store": "foetex",
+  "name": "Håndsæbe (Urtekram aloe vera) 300 ml",
+  "price": 20,
+  "original": 35.95,
+  "until": "2026-12-17"
+ }
 ]
