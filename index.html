@@ -24,7 +24,8 @@
     <form id="searchForm" class="row">
       <input id="q" type="search" placeholder="Søg på film eller serie…" autocomplete="off">
       <button type="submit">Søg</button>
-      <button type="button" id="scanBtn" title="Scan stregkode">📷</button>
+      <button type="button" id="scanBtn" title="Scan én stregkode">📷</button>
+      <button type="button" id="batchBtn" title="Hurtig-scan mange film">⚡</button>
     </form>
     <form id="eanForm" class="row small">
       <input id="ean" inputmode="numeric" placeholder="…eller skriv stregkode (EAN)">
@@ -44,6 +45,10 @@
       </select>
       <input id="libq" type="search" placeholder="Filtrér…">
     </div>
+    <div id="pendingBox" hidden>
+      <h3>Mangler match (<span id="pendingCount"></span>)</h3>
+      <div id="pendingList"></div>
+    </div>
     <div id="libGrid" class="grid"></div>
     <p id="libEmpty" class="msg" hidden>Ingen film endnu. Søg eller scan for at tilføje.</p>
   </section>
@@ -56,7 +61,21 @@
   <video id="video" playsinline muted></video>
   <div class="aim"></div>
   <p id="scanMsg" class="msg">Ret kameraet mod stregkoden</p>
+  <div id="batchBox" hidden>
+    <label class="row">Tilføj som <select id="batchFmt"><option value="dvd">DVD</option><option value="bluray">Blu-ray</option><option value="4k">4K</option></select></label>
+    <ul id="batchLog"></ul>
+  </div>
   <button id="scanClose">Luk</button>
+</dialog>
+
+<dialog id="resolve">
+  <div class="rs">
+    <h2>Find film til stregkode <span id="resolveCode"></span></h2>
+    <form id="resolveForm" class="row"><input id="resolveQ" placeholder="Filmtitel…"><button type="submit">Søg</button></form>
+    <label class="row">Tilføj som <select id="resolveFmt"><option value="dvd">DVD</option><option value="bluray">Blu-ray</option><option value="4k">4K</option></select></label>
+    <div id="resolveGrid" class="grid"></div>
+    <div class="row"><button id="resolveClose">Luk</button></div>
+  </div>
 </dialog>
 
 <dialog id="settings">

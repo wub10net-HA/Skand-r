@@ -37,3 +37,14 @@ a{color:var(--acc)}
 .aim{position:absolute;left:10%;right:10%;top:30%;height:25%;border:2px solid var(--acc);border-radius:10px;pointer-events:none}
 #scanner button{margin:8px;width:calc(100% - 16px)}
 .attr{color:var(--mute);font-size:12px;margin-top:32px;text-align:center}
+#pendingBox{background:var(--card);border-radius:10px;padding:8px 12px;margin-top:12px}
+#pendingBox h3{margin:4px 0;font-size:14px;color:var(--acc)}
+.pend{display:flex;gap:6px;align-items:center;padding:6px 0;border-top:1px solid var(--line)}
+.pend>div{flex:1;min-width:0}.pend small{display:block;color:var(--mute);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.pend button{padding:6px 10px;font-size:13px}
+#batchBox{padding:0 8px 8px}#batchBox label.row{align-items:center}
+#batchLog{list-style:none;margin:0;padding:0;max-height:22vh;overflow:auto;font-size:14px}
+#batchLog li{padding:4px 0;border-top:1px solid #222}
+.rs{padding:16px}.rs h2{margin:0 0 8px;font-size:17px}
+#shelf{flex:1}
+.fmts button{padding:8px}

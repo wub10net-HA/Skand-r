@@ -9,6 +9,10 @@ const store = {
   set key(v) { localStorage.setItem('tmdbKey', v.trim()); },
   get omdb() { return localStorage.getItem('omdbKey') || ''; },
   set omdb(v) { localStorage.setItem('omdbKey', v.trim()); },
+  get pending() { try { return JSON.parse(localStorage.getItem('pending') || '[]'); } catch { return []; } },
+  savePending(p) { localStorage.setItem('pending', JSON.stringify(p)); },
+  get fmt() { return localStorage.getItem('lastFmt') || 'bluray'; },
+  set fmt(v) { localStorage.setItem('lastFmt', v); },
   get worker() { return localStorage.getItem('worker') || ''; },
   set worker(v) { localStorage.setItem('worker', v.trim().replace(/\/+$/, '')); },
   get lib() { try { return JSON.parse(localStorage.getItem('lib') || '{}'); } catch { return {}; } },
@@ -88,6 +92,26 @@ async function showExtRatings(imdbId) {
   } catch (e) { if ($('#extRatings') === el) el.textContent = 'IMDb-rating kunne ikke hentes (' + e.message + ')'; }
 }
 
+// ---------- samling: stregkoder og formater ----------
+const FMT = { dvd: 'DVD', bluray: 'Blu-ray', '4k': '4K' };
+const codesOf = e => [...new Set([...(e.barcodes || []), e.barcode].filter(Boolean))];
+const findByCode = code => Object.values(store.lib).find(e => codesOf(e).includes(code));
+function addToLib(r, code, fmt) {
+  const l = store.lib, key = keyOf(r.type, r.id);
+  const e = l[key] || { id: r.id, type: r.type || 'movie', title: r.title, year: (r.release_date || r.year || '').slice(0, 4), poster: r.poster_path || r.poster, added: Date.now() };
+  e.owned = true;
+  if (code) e.barcodes = [...new Set([...codesOf(e), code])];
+  if (fmt) e.formats = [...new Set([...(e.formats || []), fmt])];
+  l[key] = e; store.save(l); renderLib();
+  return e;
+}
+function queueCode(code, title) {
+  const p = store.pending;
+  if (!p.some(x => x.code === code)) { p.push({ code, title: title || '', added: Date.now() }); store.savePending(p); }
+  renderPending();
+}
+const plainText = x => x.toLowerCase().normalize('NFKD').replace(/[^\p{L}\p{N} ]/gu, ' ').replace(/\s+/g, ' ').trim();
+
 // ---------- film og serier ----------
 const keyOf = (type, id) => (type === 'tv' ? 'tv' + id : String(id));
 const norm = r => ({ ...r, type: r.media_type || 'movie', title: r.title || r.name, release_date: r.release_date || r.first_air_date });
@@ -108,7 +132,7 @@ function explain(e) {
 function card(m, flags) {
   const poster = m.poster_path || m.poster;
   const year = m.year || (m.release_date || '').slice(0, 4);
-  const b = flags ? `<div class="badges">${flags.owned ? '<span title="Ejer">📀</span>' : ''}${flags.seen ? '<span title="Set">👁</span>' : ''}${flags.wish ? '<span title="Ønskeliste">⭐</span>' : ''}</div>` : '';
+  const b = flags ? `<div class="badges">${flags.owned ? '<span title="Ejer">📀</span>' : ''}${flags.seen ? '<span title="Set">👁</span>' : ''}${flags.wish ? '<span title="Ønskeliste">⭐</span>' : ''}${(flags.formats || []).map(f => `<span>${FMT[f] || f}</span>`).join('')}</div>` : '';
   const kind = m.type === 'tv' ? ' · Serie' : '';
   return `<div class="card" data-id="${m.id}" data-type="${m.type || 'movie'}">${b}${poster ? `<img loading="lazy" src="${IMG}w342${poster}" alt="">` : `<div class="noimg">${esc(m.title)}</div>`}<div class="t">${esc(m.title)}<small>${esc(year)}${kind}</small></div></div>`;
 }
@@ -136,7 +160,7 @@ async function handleBarcode(code) {
   code = code.replace(/\D/g, '');
   if (code.length < 8) return msg('Ugyldig stregkode.', true);
   // Har vi allerede scannet den før?
-  const known = Object.values(store.lib).find(m => m.barcode === code);
+  const known = findByCode(code);
   if (known) return openDetail(known.id, null, known.type);
   msg(`Slår stregkode ${code} op…`);
   let titles;
@@ -148,27 +172,34 @@ async function handleBarcode(code) {
   }
   try {
     if (!titles.length) { msg(`Stregkoden ${code} blev ikke fundet. Søg på titel i stedet.`, true); $('#q').focus(); pendingBarcode = code; return; }
-    const plain = x => x.toLowerCase().normalize('NFKD').replace(/[^\p{L}\p{N} ]/gu, ' ').replace(/\s+/g, ' ').trim();
-    let fallback = null;
-    for (const t of titles) {
-      const rawPlain = plain(t);
-      for (const q of titleCandidates(t)) {
-        const { results } = await searchMulti(q);
-        if (!results.length) continue;
-        // relevante: filmens/seriens titel står i produkttitlen (fx "Rejseholdet" i "Rejseholdet Komplet Boks …")
-        const rel = results.filter(r => { const x = plain(r.title); return x.length >= 3 && rawPlain.includes(x); });
-        if (rel.length) {
-          $('#q').value = q; pendingBarcode = code;
-          showResults([...rel, ...results.filter(r => !rel.includes(r))]);
-          return msg(`Stregkode ${code} → "${t}". Vælg den rigtige film eller serie:`);
-        }
-        fallback ??= { q, t, results };
-      }
-    }
-    if (fallback) { $('#q').value = fallback.q; pendingBarcode = code; showResults(fallback.results); return msg(`Stregkode ${code} → "${fallback.t}". Intet sikkert match – tjek listen eller søg manuelt:`); }
+    const m = await findMatches(titles);
+    if (m.rel.length) { $('#q').value = m.q; pendingBarcode = code; showResults([...m.rel, ...m.results.filter(r => !m.rel.includes(r))]); return msg(`Stregkode ${code} → "${m.t}". Vælg den rigtige film eller serie:`); }
+    if (m.results.length) { $('#q').value = m.q; pendingBarcode = code; showResults(m.results); return msg(`Stregkode ${code} → "${m.t}". Intet sikkert match – tjek listen eller søg manuelt:`); }
     msg(`Fandt produktet ("${titles[0]}"), men ingen filmmatch. Søg manuelt.`, true);
     $('#q').value = cleanTitle(titles[0]); pendingBarcode = code;
   } catch (e) { msg(explain(e), true); }
+}
+// Finder TMDB-match til produkttitler. rel = resultater hvis titel står i produkttitlen.
+async function findMatches(titles) {
+  let fallback = null;
+  for (const t of titles) {
+    const rawPlain = plainText(t);
+    for (const q of titleCandidates(t)) {
+      const { results } = await searchMulti(q);
+      if (!results.length) continue;
+      const rel = results.filter(r => { const x = plainText(r.title); return x.length >= 3 && rawPlain.includes(x); });
+      if (rel.length) return { q, t, results, rel };
+      fallback ??= { q, t, results, rel: [] };
+    }
+  }
+  return fallback || { q: cleanTitle(titles[0] || ''), t: titles[0] || '', results: [], rel: [] };
+}
+// Auto-valg: kun hvis resultatet er entydigt (ét relevant match, eller et der er klart mest populært)
+function autoPick(m) {
+  const rel = [...m.rel].sort((a, b) => (b.popularity || 0) - (a.popularity || 0));
+  if (!rel.length) return null;
+  if (rel.length === 1 || (rel[0].popularity || 0) >= 2 * (rel[1].popularity || 0)) return rel[0];
+  return null;
 }
 $('#eanForm').addEventListener('submit', e => { e.preventDefault(); handleBarcode($('#ean').value); });
 
@@ -214,7 +245,7 @@ function renderDetail(m, barcode) {
         <div class="meta">${esc(meta)}</div>
         <div class="meta" id="extRatings"></div>
         ${m.tagline ? `<p><em>${esc(m.tagline)}</em></p>` : ''}
-        ${barcode || cur.barcode ? `<div class="meta">Stregkode: ${esc(barcode || cur.barcode)}</div>` : ''}
+        ${[...new Set([...codesOf(cur), barcode].filter(Boolean))].length ? `<div class="meta">Stregkode: ${esc([...new Set([...codesOf(cur), barcode].filter(Boolean))].join(', '))}</div>` : ''}
       </div>
     </div>
     <div class="actions">
@@ -222,6 +253,10 @@ function renderDetail(m, barcode) {
       <button data-f="seen" class="${cur.seen ? 'on' : ''}">👁 Set</button>
       <button data-f="wish" class="${cur.wish ? 'on' : ''}">⭐ Ønskes</button>
     </div>
+    <div class="actions fmts">
+      ${Object.entries(FMT).map(([k, n]) => `<button data-fmt="${k}" class="${(cur.formats || []).includes(k) ? 'on' : ''}">${n}</button>`).join('')}
+    </div>
+    <div class="actions"><input id="shelf" placeholder="Hylde / placering (fx Stue, hylde 2)" value="${esc(cur.shelf || '')}"></div>
     <div class="d-body">
       ${sec('Handling', m.overview ? `<p>${esc(m.overview)}</p>` : '')}
       ${sec('Genrer', chips((m.genres || []).map(g => g.name)))}
@@ -236,17 +271,27 @@ function renderDetail(m, barcode) {
     </div>
     <div class="actions"><button onclick="this.closest('dialog').close()">Luk</button></div>`;
   showExtRatings(imdb);
-  dlg.querySelectorAll('[data-f]').forEach(b => b.onclick = () => {
+  const edit = fn => {
     const l = store.lib;
     const e = l[key] || { id: m.id, type: m.type, title, year: date.slice(0, 4), poster: m.poster_path, added: Date.now() };
-    e[b.dataset.f] = !e[b.dataset.f];
-    if (barcode) e.barcode = barcode;
+    fn(e);
+    if (barcode) e.barcodes = [...new Set([...codesOf(e), barcode])];
     if (e.owned || e.seen || e.wish) l[key] = e; else delete l[key];
-    store.save(l);
-    b.classList.toggle('on', !!e[b.dataset.f]);
-    renderLib();
+    store.save(l); renderLib();
     if (barcode) pendingBarcode = null;
+    return e;
+  };
+  dlg.querySelectorAll('[data-f]').forEach(b => b.onclick = () => {
+    const e = edit(e => { e[b.dataset.f] = !e[b.dataset.f]; });
+    b.classList.toggle('on', !!e[b.dataset.f]);
   });
+  dlg.querySelectorAll('[data-fmt]').forEach(b => b.onclick = () => {
+    const f = b.dataset.fmt;
+    const e = edit(e => { const s = new Set(e.formats || []); s.has(f) ? s.delete(f) : s.add(f); e.formats = [...s]; if (e.formats.length) e.owned = true; });
+    b.classList.toggle('on', (e.formats || []).includes(f));
+    dlg.querySelector('[data-f=owned]').classList.toggle('on', !!e.owned);
+  });
+  $('#shelf').onchange = ev => { const v = ev.target.value.trim(); edit(e => { e.shelf = v; if (v) e.owned = true; }); dlg.querySelector('[data-f=owned]').classList.toggle('on', !!(store.lib[key]?.owned)); };
 }
 
 // ---------- samling ----------
@@ -266,11 +311,36 @@ document.querySelectorAll('.tabs button').forEach(b => b.onclick = () => {
 });
 
 // ---------- scanner ----------
-let stream, scanning = false, zxingControls;
-async function startScan() {
+let stream, scanning = false, zxingControls, batchMode = false;
+const recent = new Map();
+function logLine(text) {
+  const li = document.createElement('li'); li.textContent = text;
+  $('#batchLog').prepend(li); return li;
+}
+async function onBatchCode(raw) {
+  const code = String(raw).replace(/\D/g, '');
+  if (code.length < 8 || recent.get(code) > Date.now() - 8000) return;
+  recent.set(code, Date.now());
+  navigator.vibrate?.(60);
+  const fmt = $('#batchFmt').value; store.fmt = fmt;
+  const known = findByCode(code);
+  if (known) { addToLib(known, null, fmt); return logLine(`↺ ${known.title} – allerede i samlingen${fmt ? ' (+' + FMT[fmt] + ')' : ''}`); }
+  const li = logLine(`… ${code}`);
+  try {
+    const titles = await lookupBarcode(code);
+    if (!titles.length) { queueCode(code, ''); return li.textContent = `? ${code} – ikke fundet, gemt til senere`; }
+    const m = await findMatches(titles), pick = autoPick(m);
+    if (pick) { addToLib(pick, code, fmt); li.textContent = `✓ ${pick.title} (${(pick.release_date || '').slice(0, 4)}) – ${FMT[fmt]}`; }
+    else { queueCode(code, titles[0]); li.textContent = `? ${code} "${titles[0]}" – usikkert, gemt til senere`; }
+  } catch (e) { queueCode(code, ''); li.textContent = `! ${code} – ${e.message === 'RATE' ? 'daglig grænse nået' : e.message === 'NOKEY' ? 'mangler TMDB-nøgle' : e.message}, gemt til senere`; }
+}
+async function startScan(batch = false) {
   const dlg = $('#scanner'), video = $('#video');
-  dlg.showModal(); scanning = true; $('#scanMsg').textContent = 'Ret kameraet mod stregkoden';
-  const done = code => { stopScan(); handleBarcode(code); };
+  batchMode = batch === true; recent.clear();
+  $('#batchBox').hidden = !batchMode; $('#batchLog').innerHTML = '';
+  if (batchMode) $('#batchFmt').value = store.fmt;
+  dlg.showModal(); scanning = true; $('#scanMsg').textContent = batchMode ? 'Hurtig-scan: hold én stregkode ad gangen foran kameraet' : 'Ret kameraet mod stregkoden';
+  const onCode = code => { if (batchMode) onBatchCode(code); else { stopScan(); handleBarcode(code); } };
   try {
     if ('BarcodeDetector' in window) {
       stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'environment' } });
@@ -278,13 +348,13 @@ async function startScan() {
       const det = new BarcodeDetector({ formats: ['ean_13', 'ean_8', 'upc_a', 'upc_e'] });
       (async function loop() {
         if (!scanning) return;
-        try { const r = await det.detect(video); if (r[0]) return done(r[0].rawValue); } catch {}
+        try { const r = await det.detect(video); if (r[0]) { onCode(r[0].rawValue); if (!batchMode) return; } } catch {}
         setTimeout(loop, 150);
       })();
     } else {
       const { BrowserMultiFormatReader } = await import('https://esm.sh/@zxing/browser@0.1.5');
       const reader = new BrowserMultiFormatReader();
-      zxingControls = await reader.decodeFromConstraints({ video: { facingMode: 'environment' } }, video, r => { if (r && scanning) done(r.getText()); });
+      zxingControls = await reader.decodeFromConstraints({ video: { facingMode: 'environment' } }, video, r => { if (r && scanning) onCode(r.getText()); });
     }
   } catch (e) {
     $('#scanMsg').textContent = 'Kunne ikke bruge kameraet (' + (e.name || e.message) + '). Skriv stregkoden manuelt.';
@@ -296,9 +366,45 @@ function stopScan() {
   stream?.getTracks().forEach(t => t.stop()); stream = null;
   $('#scanner').close();
 }
-$('#scanBtn').onclick = startScan;
+$('#scanBtn').onclick = () => startScan(false);
+$('#batchBtn').onclick = () => startScan(true);
 $('#scanClose').onclick = stopScan;
 $('#scanner').addEventListener('cancel', () => { scanning = false; zxingControls?.stop(); stream?.getTracks().forEach(t => t.stop()); });
+$('#batchFmt').onchange = e => { store.fmt = e.target.value; };
+
+// ---------- mangler match ----------
+let resolving = null, resolveResults = [];
+function renderPending() {
+  const p = store.pending;
+  $('#pendingBox').hidden = !p.length; $('#pendingCount').textContent = p.length;
+  $('#pendingList').innerHTML = p.map(x => `<div class="pend" data-code="${esc(x.code)}"><div><b>${esc(x.code)}</b><small>${esc(x.title || 'ikke fundet i stregkode-databasen')}</small></div><button data-act="find">Find film</button><button data-act="del" title="Fjern">✕</button></div>`).join('');
+}
+$('#pendingList').addEventListener('click', e => {
+  const b = e.target.closest('button'); if (!b) return;
+  const code = b.closest('.pend').dataset.code;
+  if (b.dataset.act === 'del') { store.savePending(store.pending.filter(x => x.code !== code)); return renderPending(); }
+  const item = store.pending.find(x => x.code === code);
+  resolving = code; $('#resolveCode').textContent = code;
+  $('#resolveQ').value = cleanTitle(item?.title || ''); $('#resolveFmt').value = store.fmt;
+  $('#resolveGrid').innerHTML = ''; $('#resolve').showModal();
+  if ($('#resolveQ').value) $('#resolveForm').requestSubmit();
+});
+$('#resolveForm').addEventListener('submit', async e => {
+  e.preventDefault();
+  const q = $('#resolveQ').value.trim(); if (!q) return;
+  $('#resolveGrid').innerHTML = '<p class="msg">Søger…</p>';
+  try { resolveResults = (await searchMulti(q)).results; $('#resolveGrid').innerHTML = resolveResults.map(m => card(m, store.lib[keyOf(m.type, m.id)])).join('') || '<p class="msg">Ingen fund.</p>'; }
+  catch (err) { $('#resolveGrid').innerHTML = `<p class="msg err">${esc(explain(err))}</p>`; }
+});
+$('#resolveGrid').addEventListener('click', e => {
+  const c = e.target.closest('.card'); if (!c) return;
+  const r = resolveResults.find(x => x.id === +c.dataset.id && x.type === c.dataset.type); if (!r) return;
+  const fmt = $('#resolveFmt').value; store.fmt = fmt;
+  addToLib(r, resolving, fmt);
+  store.savePending(store.pending.filter(x => x.code !== resolving));
+  renderPending(); $('#resolve').close();
+});
+$('#resolveClose').onclick = () => $('#resolve').close();
 
 // ---------- indstillinger / backup ----------
 $('#settingsBtn').onclick = () => { $('#keyInput').value = store.key; $('#workerInput').value = store.worker; $('#omdbInput').value = store.omdb; $('#settings').showModal(); };
@@ -306,17 +412,21 @@ $('#settingsSave').onclick = () => { store.key = $('#keyInput').value; store.wor
 $('#settingsClose').onclick = () => $('#settings').close();
 $('#exportBtn').onclick = () => {
   const a = document.createElement('a');
-  a.href = URL.createObjectURL(new Blob([JSON.stringify(store.lib, null, 1)], { type: 'application/json' }));
+  a.href = URL.createObjectURL(new Blob([JSON.stringify({ lib: store.lib, pending: store.pending }, null, 1)], { type: 'application/json' }));
   a.download = 'skander-samling.json'; a.click();
 };
 $('#importBtn').onclick = () => $('#importFile').click();
 $('#importFile').onchange = async e => {
   try {
     const j = JSON.parse(await e.target.files[0].text());
-    store.save({ ...store.lib, ...j }); renderLib(); $('#settings').close();
+    const lib = j.lib || j;
+    store.save({ ...store.lib, ...lib });
+    if (j.pending) store.savePending([...store.pending, ...j.pending.filter(x => !store.pending.some(p => p.code === x.code))]);
+    renderLib(); renderPending(); $('#settings').close();
   } catch { alert('Ugyldig fil.'); }
 };
 
 if (!store.key) msg('Tilføj din gratis TMDB API-nøgle under ⚙️ for at komme i gang.');
-renderLib();
+renderLib(); renderPending();
 if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
+window.skander = { onBatchCode, handleBarcode };
