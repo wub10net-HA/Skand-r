@@ -342,8 +342,12 @@ async function startScan(batch = false) {
   dlg.showModal(); scanning = true; $('#scanMsg').textContent = batchMode ? 'Hurtig-scan: hold én stregkode ad gangen foran kameraet' : 'Ret kameraet mod stregkoden';
   const onCode = code => { if (batchMode) onBatchCode(code); else { stopScan(); handleBarcode(code); } };
   try {
+    let native = false;
     if ('BarcodeDetector' in window) {
-      stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'environment' } });
+      try { native = (await BarcodeDetector.getSupportedFormats()).includes('ean_13'); } catch {}
+    }
+    if (native) {
+      stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'environment', width: { ideal: 1920 }, height: { ideal: 1080 } } });
       video.srcObject = stream; await video.play();
       const det = new BarcodeDetector({ formats: ['ean_13', 'ean_8', 'upc_a', 'upc_e'] });
       (async function loop() {
@@ -352,12 +356,23 @@ async function startScan(batch = false) {
         setTimeout(loop, 150);
       })();
     } else {
-      const { BrowserMultiFormatReader } = await import('https://esm.sh/@zxing/browser@0.1.5');
-      const reader = new BrowserMultiFormatReader();
-      zxingControls = await reader.decodeFromConstraints({ video: { facingMode: 'environment' } }, video, r => { if (r && scanning) onCode(r.getText()); });
+      $('#scanMsg').textContent = 'Henter scanner-bibliotek…';
+      const [{ BrowserMultiFormatReader }, lib] = await Promise.all([
+        import('https://esm.sh/@zxing/browser@0.1.5'),
+        import('https://esm.sh/@zxing/library@0.21.3').catch(() => null)
+      ]);
+      let hints;
+      if (lib) {
+        hints = new Map();
+        hints.set(lib.DecodeHintType.POSSIBLE_FORMATS, [lib.BarcodeFormat.EAN_13, lib.BarcodeFormat.EAN_8, lib.BarcodeFormat.UPC_A, lib.BarcodeFormat.UPC_E]);
+        hints.set(lib.DecodeHintType.TRY_HARDER, true);
+      }
+      const reader = new BrowserMultiFormatReader(hints, { delayBetweenScanAttempts: 100 });
+      zxingControls = await reader.decodeFromConstraints({ video: { facingMode: 'environment', width: { ideal: 1920 }, height: { ideal: 1080 } } }, video, r => { if (r && scanning) onCode(r.getText()); });
+      $('#scanMsg').textContent = (batchMode ? 'Hurtig-scan: ' : '') + 'hold stregkoden 15–25 cm fra kameraet, fladt og med godt lys';
     }
   } catch (e) {
-    $('#scanMsg').textContent = 'Kunne ikke bruge kameraet (' + (e.name || e.message) + '). Skriv stregkoden manuelt.';
+    $('#scanMsg').textContent = 'Kunne ikke starte scanneren (' + (e.name || e.message) + '). Tjek kamera-tilladelsen, eller skriv stregkoden manuelt.';
   }
 }
 function stopScan() {
